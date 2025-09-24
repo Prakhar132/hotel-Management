@@ -1,0 +1,708 @@
+{
+	"info": {
+		"_postman_id": "hotel-management-api-collection",
+		"name": "Hotel Management APIs",
+		"description": "Complete collection of Hotel Management System APIs with JWT authentication",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"auth": {
+		"type": "bearer",
+		"bearer": [
+			{
+				"key": "token",
+				"value": "{{access_token}}",
+				"type": "string"
+			}
+		]
+	},
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					"// Auto-login if no token exists",
+					"if (!pm.collectionVariables.get('access_token')) {",
+					"    pm.sendRequest({",
+					"        url: pm.collectionVariables.get('base_url') + '/api/auth/login',",
+					"        method: 'POST',",
+					"        header: {",
+					"            'Content-Type': 'application/json'",
+					"        },",
+					"        body: {",
+					"            mode: 'raw',",
+					"            raw: JSON.stringify({",
+					"                username: 'admin',",
+					"                password: 'password123'",
+					"            })",
+					"        }",
+					"    }, function (err, res) {",
+					"        if (res && res.json() && res.json().accessToken) {",
+					"            pm.collectionVariables.set('access_token', res.json().accessToken);",
+					"        }",
+					"    });",
+					"}"
+				]
+			}
+		}
+	],
+	"variable": [
+		{
+			"key": "base_url",
+			"value": "http://localhost:4000",
+			"type": "string"
+		},
+		{
+			"key": "access_token",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "refresh_token",
+			"value": "",
+			"type": "string"
+		}
+	],
+	"item": [
+		{
+			"name": "Authentication",
+			"item": [
+				{
+					"name": "Login",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Status code is 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Response has access token', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson).to.have.property('accessToken');",
+									"    pm.expect(responseJson).to.have.property('refreshToken');",
+									"    ",
+									"    // Store tokens for future requests",
+									"    pm.collectionVariables.set('access_token', responseJson.accessToken);",
+									"    pm.collectionVariables.set('refresh_token', responseJson.refreshToken);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"username\": \"admin\",\n    \"password\": \"password123\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/auth/login",
+							"host": ["{{base_url}}"],
+							"path": ["api", "auth", "login"]
+						}
+					}
+				},
+				{
+					"name": "Refresh Token",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Status code is 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Response has new access token', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson).to.have.property('accessToken');",
+									"    pm.collectionVariables.set('access_token', responseJson.accessToken);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"refreshToken\": \"{{refresh_token}}\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/auth/refresh",
+							"host": ["{{base_url}}"],
+							"path": ["api", "auth", "refresh"]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Hotel Management",
+			"item": [
+				{
+					"name": "Get Room Dashboard",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Status code is 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Dashboard has all required fields', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson).to.have.property('room_id');",
+									"    pm.expect(responseJson).to.have.property('hotel');",
+									"    pm.expect(responseJson).to.have.property('guest');",
+									"    pm.expect(responseJson).to.have.property('reservation');",
+									"    pm.expect(responseJson).to.have.property('controls');",
+									"    pm.expect(responseJson).to.have.property('weather');",
+									"    pm.expect(responseJson).to.have.property('contact');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/rooms/154/dashboard",
+							"host": ["{{base_url}}"],
+							"path": ["api", "rooms", "154", "dashboard"]
+						}
+					}
+				},
+				{
+					"name": "Checkout Reservation",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"exec": [
+									"// Generate unique checkout time to ensure idempotency",
+									"const now = new Date().toISOString();",
+									"pm.collectionVariables.set('checkout_time', now);"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Status code is 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Checkout response is valid', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson).to.have.property('reservation_id');",
+									"    pm.expect(responseJson).to.have.property('is_checked_in', false);",
+									"    pm.expect(responseJson).to.have.property('message', 'Checkout successful');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"checked_by\": \"guest\",\n    \"time\": \"{{checkout_time}}\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/reservations/102/checkout",
+							"host": ["{{base_url}}"],
+							"path": ["api", "reservations", "102", "checkout"]
+						}
+					}
+				},
+				{
+					"name": "Get Clean Room Services",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Status code is 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Response is an array', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson).to.be.an('array');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/reservations/102/services/clean-room",
+							"host": ["{{base_url}}"],
+							"path": ["api", "reservations", "102", "services", "clean-room"]
+						}
+					}
+				},
+				{
+					"name": "Request Clean Room Service",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"exec": [
+									"// Generate unique request ID to prevent duplicates",
+									"const timestamp = Date.now();",
+									"const uniqueNote = `Please clean after 3 PM - Request ${timestamp}`;",
+									"pm.collectionVariables.set('clean_room_note', uniqueNote);"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Status code is 201', function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test('Clean room request created', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson).to.have.property('service_id');",
+									"    pm.expect(responseJson).to.have.property('status', 'requested');",
+									"    pm.expect(responseJson).to.have.property('message', 'Clean room request submitted');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"reservation_id\": 102,\n    \"notes\": \"{{clean_room_note}}\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/services/clean-room",
+							"host": ["{{base_url}}"],
+							"path": ["api", "services", "clean-room"]
+						}
+					}
+				},
+				{
+					"name": "Update DND Status",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Status code is 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('DND status updated', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson).to.have.property('reservation_id');",
+									"    pm.expect(responseJson).to.have.property('is_active');",
+									"    pm.expect(responseJson).to.have.property('updated_time');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"is_active\": true\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/reservations/102/dnd",
+							"host": ["{{base_url}}"],
+							"path": ["api", "reservations", "102", "dnd"]
+						}
+					}
+				},
+				{
+					"name": "Update Room Controls",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Status code is 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Room controls updated', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson).to.have.property('room_id');",
+									"    pm.expect(responseJson).to.have.property('controls');",
+									"    pm.expect(responseJson).to.have.property('updated_time');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"master_light\": true,\n    \"reading_light\": false,\n    \"master_curtain\": false,\n    \"master_window\": false,\n    \"light_mode\": \"Warm\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/rooms/155/controls",
+							"host": ["{{base_url}}"],
+							"path": ["api", "rooms", "155", "controls"]
+						}
+					}
+				},
+				{
+					"name": "Report Technical Issue",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"exec": [
+									"// Generate unique issue description to prevent duplicates",
+									"const timestamp = Date.now();",
+									"const uniqueDescription = `Air conditioning not working - Issue ${timestamp}`;",
+									"pm.collectionVariables.set('issue_description', uniqueDescription);"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Status code is 201', function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test('Technical issue reported', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson).to.have.property('issue_id');",
+									"    pm.expect(responseJson).to.have.property('status', 'open');",
+									"    pm.expect(responseJson).to.have.property('message', 'Technical issue reported successfully');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"reservation_id\": 102,\n    \"room_id\": 155,\n    \"description\": \"{{issue_description}}\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/technical-issues",
+							"host": ["{{base_url}}"],
+							"path": ["api", "technical-issues"]
+						}
+					}
+				},
+				{
+					"name": "Submit Feedback",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"exec": [
+									"// Generate unique feedback to prevent duplicates",
+									"const timestamp = Date.now();",
+									"const uniqueComment = `The stay was amazing, staff very helpful - Feedback ${timestamp}`;",
+									"pm.collectionVariables.set('feedback_comment', uniqueComment);"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Status code is 201', function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test('Feedback submitted', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson).to.have.property('feedback_id');",
+									"    pm.expect(responseJson).to.have.property('status', 'submitted');",
+									"    pm.expect(responseJson).to.have.property('message', 'Thank you for your feedback!');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"reservation_id\": 102,\n    \"comments\": \"{{feedback_comment}}\",\n    \"rating\": 5\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/feedback",
+							"host": ["{{base_url}}"],
+							"path": ["api", "feedback"]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Test Cases",
+			"item": [
+				{
+					"name": "Test Invalid Room ID",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Status code is 404', function () {",
+									"    pm.response.to.have.status(404);",
+									"});",
+									"",
+									"pm.test('Error message for room not found', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson).to.have.property('error', 'Room not found');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/rooms/999/dashboard",
+							"host": ["{{base_url}}"],
+							"path": ["api", "rooms", "999", "dashboard"]
+						}
+					}
+				},
+				{
+					"name": "Test Unauthorized Request",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Status code is 401', function () {",
+									"    pm.response.to.have.status(401);",
+									"});",
+									"",
+									"pm.test('Unauthorized error message', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson).to.have.property('error');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/rooms/154/dashboard",
+							"host": ["{{base_url}}"],
+							"path": ["api", "rooms", "154", "dashboard"]
+						}
+					}
+				},
+				{
+					"name": "Test Invalid Feedback Rating",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Status code is 400', function () {",
+									"    pm.response.to.have.status(400);",
+									"});",
+									"",
+									"pm.test('Rating validation error', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson).to.have.property('error');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"reservation_id\": 102,\n    \"comments\": \"Test feedback\",\n    \"rating\": 10\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/feedback",
+							"host": ["{{base_url}}"],
+							"path": ["api", "feedback"]
+						}
+					}
+				}
+			]
+		}
+	]
+}
